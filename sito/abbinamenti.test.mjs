@@ -777,3 +777,18 @@ test("prossimo capo: anche i capispalla, per strato", () => {
   assert.ok(lista.length && lista.every((x) => x.capo.slot === "outer"));
   assert.ok(lista.every((x) => x.esempi.every((o) => o.pezzi.some((p) => p.slot === "mid"))));
 });
+
+test("capi multicolore: anche l'accento deve legare", () => {
+  const [tee, oliva, navy] = m.prepara([
+    capo("t", "t-shirt", "#414352", { hex_secondari: ["#c95345", "#e4e2dc"] }), // navy con fascia rossa e bianca
+    capo("o", "felpa con cappuccio", "#5f5e3a", { colore: "verde oliva" }), capo("n", "maglione", "#1f2a44"),
+  ]);
+  assert.equal(tee.accenti.length, 1, "il bianco della fascia è neutro: non conta");
+  const senza = { ...tee, accenti: [] };
+  // rosso e oliva stonano: la coppia scende e l'outfit avvisa
+  assert.ok(m.coppia(tee, oliva).punteggio < m.coppia(senza, oliva).punteggio - 0.05);
+  assert.ok(m.punteggioOutfit([oliva, tee]) < m.punteggioOutfit([oliva, senza]));
+  assert.ok(m.perche([oliva, tee], oliva).some((r) => r.testo === "Il rosso della t-shirt non lega con il verde oliva."));
+  // col navy il rosso lega: niente avviso
+  assert.equal(m.accentoStonato([navy, tee]), null);
+});

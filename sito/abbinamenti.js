@@ -97,6 +97,8 @@ export function prepara(capi) {
     return {
       ...c,
       lch,
+      // colori secondari con una tinta vera (fasce, righe, loghi): contano negli abbinamenti, i neutri no
+      accenti: (c.hex_secondari || []).filter((h) => /^#[0-9a-f]{6}$/i.test(h)).map(oklch).filter((x) => x.C >= 0.06),
       slot: s,
       tipo: tipo(c.categoria || ""),
       famiglia: famiglia(lch),
@@ -204,7 +206,34 @@ export function coppia(a, b) {
     else if (dL >= 0.2 && dL <= 0.6) p += 0.1;
   }
   if (tipo === "complementari" && a.lch.C > 0.12 && b.lch.C > 0.12) p -= 0.12; // troppo acceso
+  // capo multicolore: anche le fasce e i loghi devono legare. Pesa l'accento peggiore, per un terzo
+  const acc = accentoPeggiore(a, b);
+  if (acc) p = 0.7 * p + 0.3 * acc.punteggio;
   return { punteggio: p, tipo };
+}
+
+/** Il primo accento che stona tra due capi grandi (cintura esclusa), o null. */
+export function accentoStonato(pezzi) {
+  const grandi = pezzi.filter((p) => p.slot !== "belt");
+  for (let i = 0; i < grandi.length; i++)
+    for (let j = i + 1; j < grandi.length; j++) {
+      const acc = accentoPeggiore(grandi[i], grandi[j]);
+      if (acc && acc.punteggio < 0.55) return acc;
+    }
+  return null;
+}
+
+/** Il colore secondario che lega peggio con l'altro capo (tra gli accenti di entrambi), o null. */
+export function accentoPeggiore(a, b) {
+  let peggio = null;
+  for (const [x, y] of [[a, b], [b, a]])
+    for (const lch of x.accenti ?? []) {
+      const finto = { ...x, lch, neutro: false, accenti: [] };
+      // per un accento conta la tinta vera: oliva, navy e beige qui non fanno da neutri (rosso e oliva stonano)
+      const r = coppia(finto, { ...y, accenti: [], neutro: y.lch.C < SOGLIA_NEUTRO });
+      if (!peggio || r.punteggio < peggio.punteggio) peggio = { ...r, di: x, con: y, lch };
+    }
+  return peggio;
 }
 
 // pelle: `pelle: "#hex"` nel frontmatter di profilo.md (misurata da un selfie calibrato sul foglio grigio).
@@ -275,6 +304,7 @@ export function punteggioOutfit(pezzi, approvati = []) {
   p -= 0.12 * distanzaFormale(pezzi);
   p += 0.4 * (pelleOutfit(pezzi) - 0.6); // quanto sta bene con la tua pelle: da -0.08 a +0.11
   p += g.delta; // regole di stile (gusto.js)
+  if (accentoStonato(pezzi)) p -= 0.08; // fascia, righe o logo che non legano con un altro capo
   const ids = new Set(pezzi.map((x) => x.id));
   if (approvati.some((o) => o.length && o.every((id) => ids.has(id)))) p += 0.15;
   // tetto morbido: sopra 0.9 il punteggio si avvicina a 1 senza toccarlo, così i migliori restano in ordine
@@ -530,6 +560,11 @@ const STRATI = {
   triade: "un tocco vivace", contrasto: "un accostamento azzardato",
 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// "della t-shirt", "del maglione", "delle sneaker"
+const di = (categoria) => {
+  const c = categoria.toLowerCase();
+  return /^(sneaker|scarpe)/.test(c) ? `delle ${c}` : /^(t-shirt|felpa|camicia|maglia|polo|giacca|canott|cintura|scarpa)/.test(c) ? `della ${c}` : `del ${c}`;
+};
 
 export function perche(pezzi, scelto, approvati = []) {
   const per = (s) => pezzi.find((p) => p.slot === s);
@@ -561,6 +596,9 @@ export function perche(pezzi, scelto, approvati = []) {
   const belt = per("belt"), shoes = per("shoes");
   if (belt && shoes && !/sneaker/i.test(shoes.categoria))
     righe.push({ tipo: "cintura", testo: cinturaScarpe(belt, shoes).tipo === "in tinta" ? "Cintura in tinta con le scarpe." : "Cintura e scarpe non sono in tinta: meglio una cintura più vicina alle scarpe." });
+  // un accento (fascia, righe, logo) che non lega con un altro capo grande: lo si dice
+  const acc = accentoStonato(pezzi);
+  if (acc) righe.push({ tipo: "attenzione", testo: `Il ${DA_FAMIGLIA[famiglia(acc.lch)]} ${di(acc.di.categoria)} non lega con il ${acc.con.nomeColore}.` });
   const v = viso(a);
   if (v) righe.push({ tipo: "viso", testo: v.testo });
   righe.push(...gusto(pezzi).note.slice(0, 2));
@@ -735,7 +773,8 @@ const lcg = (seme) => () => (seme = (seme * 1664525 + 1013904223) >>> 0) / 2 ** 
 /** Il prossimo capo da comprare: per ogni tipo i colori che sbloccano più outfit nuovi, dal migliore.
  * Stima: compagni compatibili per strato moltiplicati tra loro, poi `campioni` outfit a caso tra quelli
  * per vedere quanti reggono davvero (punteggio ≥ 0.8). Esclusi i colori che ti spengono e quelli che hai già. */
-export function prossimi(capi, { quanti = 4, campioni = 160, approvati = [], strato = null } = {}) {
+// freddo: gli esempi d'autunno e d'inverno hanno anche il capospalla, come gli outfit del resto del sito
+export function prossimi(capi, { quanti = 4, campioni = 160, approvati = [], strato = null, freddo = false } = {}) {
   const pool = capi.filter((c) => c.stato === "attivo");
   const stime = [];
   for (const a of ARCHETIPI) {
@@ -788,7 +827,7 @@ export function prossimi(capi, { quanti = 4, campioni = 160, approvati = [], str
     ? unisci(verificati).filter((x) => (conta[x.archetipo] = (conta[x.archetipo] ?? 0) + 1) <= 3).map((x) => ({ ...x, alternative: [] }))
     : unisci([...perTipo.values()]);
   return scelti.slice(0, quanti).map(({ liste, materiali, ...x }) => {
-    const esempi = outfitDa([x.capo], pool, { n: 2, approvati }).outfit;
+    const esempi = outfitDa([x.capo], pool, { n: 2, approvati, freddo }).outfit;
     return { ...x, alternative: x.alternative.slice(0, 3).map(({ capo, nome, nuovi }) => ({ capo, nome, nuovi })), esempi,
       compagni: Object.fromEntries(Object.entries(x.compagni).map(([s, l]) => [s, l.length])) };
   });

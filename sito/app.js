@@ -58,7 +58,7 @@ const SAGOME = {
   shoes: "M8 40c0-8 4-14 8-14s6 6 14 7l16 3c8 1 12 5 12 10v4H8Z",
   belt: "M4 28h56v8H4Z",
 };
-const sagoma = (s) => `<svg class="sagoma" viewBox="0 0 64 64" aria-hidden="true"><path d="${SAGOME[s] ?? SAGOME.base}"/>${s === "belt" ? '<rect class="fibbia" x="40" y="24" width="10" height="16" rx="2"/>' : ""}</svg>`;
+const sagoma = (s) => `<svg class="sagoma" viewBox="0 0 64 64" aria-hidden="true"><path d="${SAGOME[s] ?? SAGOME.base}"/>${s === "belt" ? '<rect class="fibbia" x="40" y="24" width="10" height="16" rx="2"/>' : s === "outer" ? '<path class="apertura" d="M26 7l6 15 6-15M32 22v40M20 40h7M37 40h7"/>' : ""}</svg>`;
 
 // tipo prima, poi colore, la marca per ultima; pos = posto nell'ordine per colore
 // pos: numero nella sequenza dell'armadio, da spuntare quando il capo è appeso
@@ -537,13 +537,13 @@ function vistaProssimo() {
   const attivi = filtra(st.capi, { stato: "attivo" });
   const strato = st.strato ?? "";
   const no = leggi(NO_ACQUISTI), quanti = strato ? 8 : 4;
-  const lista = prossimi(st.capi, { approvati: pezziApprovati(), quanti: quanti + no.length, ...(strato && { strato }) }).filter((x) => !no.includes(x.capo.id)).slice(0, quanti);
+  const lista = prossimi(st.capi, { approvati: pezziApprovati(), quanti: quanti + no.length, freddo: freddo(), ...(strato && { strato }) }).filter((x) => !no.includes(x.capo.id)).slice(0, quanti);
   const salvati = leggi(ACQUISTI).map((a) => a.id);
   st.listaProssimo = lista;
   main.innerHTML = `<div class="oggi prossimo">
     <a class="indietro" href="#armadio">Tutti i capi</a>
     <div class="oggi-testa"><div><p class="marca">Calcolato sui tuoi ${attivi.length} capi attivi</p><h1>Il prossimo capo</h1>
-      <p class="sottotitolo">I posti vuoti del tuo armadio: tipo e colore che sbloccano più outfit nuovi con ciò che hai già, tra i colori che stanno bene alla tua pelle.</p></div></div>
+      <p class="sottotitolo">I posti vuoti del tuo armadio: tipo e colore che sbloccano più outfit nuovi con ciò che hai già, tra i colori che stanno bene alla tua pelle. Contano anche fasce e loghi dei capi a più colori; i capi da casa no.</p></div></div>
     ${salvati.length ? listaAcquisti() : ""}
     <div class="seg filtro-strato" role="group" aria-label="Quale strato">${STRATI_PROSSIMO.map(([v, t]) => `<button type="button" data-strato="${v}" aria-pressed="${strato === v}">${t}</button>`).join("")}</div>
     ${lista.length ? `<ol class="prossimi">${lista.map((x, i) => `<li class="proposta">
@@ -553,7 +553,7 @@ function vistaProssimo() {
         <h2>${esc(x.nome)}</h2>
         <p class="sblocca"><b>${motivo(x)}</b></p>
         <ul class="motivi">
-          <li>Sta con ${Object.entries(x.compagni).filter(([s]) => s !== "mid" || x.compagni.mid).map(([s, k]) => `${k} ${COMPAGNI[s]}`).join(", ").replace(/, ([^,]*)$/, " e $1")} che hai.</li>
+          <li>Sta con ${Object.entries(x.compagni).filter(([s]) => s !== "mid" || x.compagni.mid).map(([s, k]) => `${k} ${COMPAGNI[s]}${s === "mid" && x.capo.slot === "outer" ? " da metterci sotto" : ""}`).join(", ").replace(/, ([^,]*)$/, " e $1")} che hai.</li>
           ${x.vicino < 0.15 ? `<li>Il colore somiglia a un capo che hai già: in classifica conta un po' meno.</li>` : ""}
           ${x.pelle ? `<li>${esc(x.pelle.testo)}</li>` : ""}
         </ul>
