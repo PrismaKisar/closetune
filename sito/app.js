@@ -935,6 +935,17 @@ addEventListener("hashchange", () => {
 });
 
 // le foto grezze del telefono (non calibrate, molto verticali o orizzontali) riempiono la cornice
+// una foto che non arriva (rete o server occupato) si riprova due volte, con un attimo di pausa
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img.tagName !== "IMG") return;
+  const n = Number(img.dataset.tentativi ?? 0);
+  if (n >= 2) return;
+  img.dataset.tentativi = n + 1;
+  const src = img.getAttribute("src").replace(/[?&]r=\d+$/, "");
+  setTimeout(() => { img.src = `${src}${src.includes("?") ? "&" : "?"}r=${n + 1}`; }, 400 * (n + 1));
+}, true);
+
 document.addEventListener("load", (e) => {
   const img = e.target;
   if (img.tagName !== "IMG") return;

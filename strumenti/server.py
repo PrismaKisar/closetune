@@ -188,6 +188,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+class Server(ThreadingHTTPServer):
+    # il browser chiede decine di foto insieme: con la coda di default (5) alcune connessioni
+    # venivano rifiutate e le foto restavano rotte
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def spegni_se_inattivo(srv, secondi, ogni=30):
     """Thread di guardia: spegne il server quando non risponde a richieste da `secondi`."""
     def guardia():
@@ -203,7 +210,7 @@ if __name__ == "__main__":
     porta = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     import foto_web  # versioni web mancanti o più vecchie dell'originale
     foto_web.main([])
-    srv = ThreadingHTTPServer(("127.0.0.1", porta), partial(Handler, directory=str(ROOT)))
+    srv = Server(("127.0.0.1", porta), partial(Handler, directory=str(ROOT)))
     print(f"closetune su http://127.0.0.1:{porta}, si spegne dopo {INATTIVO_MIN} minuti senza richieste")
     Handler.ultima = time.monotonic()
     spegni_se_inattivo(srv, INATTIVO_MIN * 60)

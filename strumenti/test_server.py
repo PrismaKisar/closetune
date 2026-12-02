@@ -104,6 +104,23 @@ class TestServer(unittest.TestCase):
             srv.shutdown()
 
 
+class TestCoda(unittest.TestCase):
+    def test_tante_richieste_insieme(self):
+        """40 foto chieste in parallelo, come fa il browser: arrivano tutte."""
+        from concurrent.futures import ThreadPoolExecutor
+        srv = server.Server(("127.0.0.1", 0), partial(server.Handler, directory=str(server.ROOT)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_port}/sito/index.html"
+            with ThreadPoolExecutor(40) as ex:
+                stati = list(ex.map(lambda _: urllib.request.urlopen(url, timeout=5).status, range(40)))
+            self.assertEqual(stati, [200] * 40)
+            self.assertGreaterEqual(srv.request_queue_size, 64)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
 class TestSpegnimento(unittest.TestCase):
     def test_si_spegne_solo_dopo_inattivita(self):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(server.Handler, directory=str(server.ROOT)))
