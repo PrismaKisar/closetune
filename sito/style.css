@@ -475,7 +475,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .auto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; font: italic 24px/1 var(--serif); color: var(--muted); }
 .auto .sagoma { --c: var(--tinta); width: 56%; height: 56%; filter: none; stroke: #c4c4bd; stroke-dasharray: 3 2; }
 /* proposto da closetune: colori veri (niente sbiadito), bordo tratteggiato invece del cerchio pieno */
-.slot.proposto .cornice { outline: 1.5px dashed #a9aaa3; outline-offset: -1.5px; }
+/* il tratteggio su un livello sopra la foto: un outline finirebbe sotto le foto (hanno un filter) che arrivano al bordo */
+.slot.proposto .cornice::after { content: ""; position: absolute; inset: 0; z-index: 1; border: 1.5px dashed #a9aaa3; border-radius: inherit; pointer-events: none; }
 .slot-apri .ruolo { font: 600 12px/1.3 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 .slot-stato { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot:not(.pieno) .slot-stato { color: var(--muted); font-weight: 400; }
