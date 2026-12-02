@@ -35,6 +35,19 @@ pal = palette(two, mask)
 assert len(pal) >= 2 and abs(pal[0][1] - 0.5) < 0.1, pal
 print("ok")
 
+from scipy import ndimage as ndi
+storto = np.full((900, 700, 3), 60.0)
+storto[:] = img / cast                   # stessa scena, foglio destro appoggiato storto di 12 gradi
+destro = ndi.rotate(storto[60:600, 420:700], 12, reshape=False, order=0, cval=60)
+storto[60:600, 420:700] = destro
+assert len(find_sheets(np.clip(storto * cast, 0, 255).astype(np.uint8))) == 2
+print("ok foglio storto")
+
+falso = img.copy(); falso[700:790, 500:590] = (94, 106, 126)   # macchia uniforme lontana dal foglio destro
+rect = find_sheets(falso)[1][3]
+assert rect[1] < 650, rect
+print("ok riquadro estraneo")
+
 from cinture import angolo
 m = np.zeros((400, 400), bool)
 for y in range(400): m[y, 100 + y // 4: 140 + y // 4] = True   # cinta inclinata: scende verso destra di ~14 gradi

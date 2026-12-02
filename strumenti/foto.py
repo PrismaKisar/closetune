@@ -51,7 +51,7 @@ def _find_sheets(rgb, sd_thr):
     for i, sl in enumerate(ndi.find_objects(lab), 1):
         m = lab[sl] == i
         ph, pw = m.shape
-        if 0.001 * h * w < m.sum() < 0.03 * h * w and m.sum() / m.size > 0.78 and 0.8 < ph / pw < 1.25:
+        if 0.001 * h * w < m.sum() < 0.03 * h * w and m.sum() / m.size > 0.65 and 0.8 < ph / pw < 1.25:
             core = ndi.binary_erosion(m, iterations=min(15, ph // 4))
             pat.append((sl, np.median(a[sl][core], 0), pw))
     pat.sort(key=lambda p: p[0][1].start)
@@ -63,6 +63,8 @@ def _find_sheets(rgb, sd_thr):
     groups.append(cur)
     sheets = []
     for grp in groups:
+        y_med, lato = np.median([p[0][0].start for p in grp] or [0]), np.median([p[2] for p in grp] or [0])
+        grp = [p for p in grp if abs(p[0][0].start - y_med) < 3 * lato]  # via macchie uniformi lontane dal foglio
         if not 3 <= len(grp) <= 4:  # il riquadro più chiaro può sparire se la foto è luminosa
             continue
         y0, y1 = min(p[0][0].start for p in grp), max(p[0][0].stop for p in grp)
