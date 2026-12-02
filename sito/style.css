@@ -462,6 +462,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .slot-apri { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .slot-apri .cornice { margin-bottom: calc(var(--sotto-foto) - 2px); border-radius: 12px; transition: box-shadow .2s var(--ease), transform .2s var(--ease); }
 .slot:not(.pieno) .cornice { background: var(--surface); box-shadow: inset 0 0 0 1.5px #cfcfc8; }
+/* un suggerimento ha la foto: fondo uguale a quello della foto, niente bande ai lati di jeans, scarpe e cinture */
+.slot:not(.pieno) .cornice:has(img) { background: var(--frame); }
 .slot.pieno .cornice { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 .slot-apri:hover .cornice { transform: translateY(-2px); }
 .slot-apri:active .cornice { transform: scale(.96); }
