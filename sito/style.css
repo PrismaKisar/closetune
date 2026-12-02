@@ -459,7 +459,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .crea .oggi-testa { flex-wrap: nowrap; margin-bottom: 20px; }
 .crea #svuota { flex: none; min-height: 40px; padding: 0 16px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .crea #svuota:hover { background: var(--surface); }
-.slot-crea { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; max-width: 720px; }
+.slot-crea { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; max-width: 860px; }
 .slot { position: relative; min-width: 0; }
 .slot-apri { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .slot-apri .cornice { margin-bottom: calc(var(--sotto-foto) - 2px); border-radius: 12px; transition: box-shadow .2s var(--ease), transform .2s var(--ease); }
@@ -517,7 +517,7 @@ html:has(.picker[open]) { overflow: hidden; }
 
 @media (max-width: 600px) {
   .crea .oggi-testa { margin-bottom: 16px; }
-  .slot-crea { gap: 8px; margin-bottom: 22px; }
+  .slot-crea { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; margin-bottom: 22px; }
   .slot-apri .cornice { border-radius: 10px; }
   .slot-apri .ruolo { font: 500 12px/1.25 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
   .slot-stato { font-size: 12px; color: var(--muted); font-weight: 400; }
@@ -631,7 +631,13 @@ html:has(.picker[open]) { overflow: hidden; }
   grid-template-columns: 2fr 2fr 1.3fr; grid-template-rows: repeat(3, auto); gap: 12px;
   grid-template-areas: "mid bottom base" "mid bottom shoes" "mid bottom belt";
 }
-.look .a-mid, .look .a-bottom { display: grid; }
+.look .a-mid, .look .a-bottom, .look .a-outer { display: grid; }
+/* col capospalla: grande lui accanto ai pantaloni, lo strato sotto passa tra i piccoli */
+.look.con-outer { grid-template-rows: repeat(4, auto); grid-template-areas: "outer bottom mid" "outer bottom base" "outer bottom shoes" "outer bottom belt"; }
+.look.con-outer .a-mid { display: block; }
+.look .a-outer .pezzo { grid-template-rows: 1fr auto auto; }
+.look .a-outer .cornice { aspect-ratio: auto; height: 100%; min-height: 240px; border-radius: 14px; }
+@media (min-width: 601px) { .look.con-outer .a-mid .cornice { aspect-ratio: 3 / 2; min-height: 0; height: auto; border-radius: var(--r); } }
 @media (min-width: 601px) { .look .a-base .cornice, .look .a-belt .cornice { aspect-ratio: 3 / 2; } }
 .look .a-mid .pezzo, .look .a-bottom .pezzo { grid-template-rows: 1fr auto auto; }
 .look .a-mid .cornice, .look .a-bottom .cornice { aspect-ratio: auto; height: 100%; min-height: 240px; border-radius: 14px; }
@@ -849,6 +855,10 @@ h2.n-abb { font: 400 14px/1.4 var(--sans); }
   .look > .a-mid { grid-column: 1 !important; grid-row: 1 / span 2 !important; }
   .look > .a-bottom { grid-column: 1 !important; grid-row: 3 / span 2 !important; }
   .look > .a-shoes { grid-row: span 2 !important; }
+  .look.con-outer { grid-template-rows: repeat(5, minmax(0, 1fr)); }
+  .look > .a-outer { grid-column: 1 !important; grid-row: 1 / span 3 !important; }
+  .look.con-outer > .a-mid { grid-column: 2 !important; grid-row: auto !important; }
+  .look.con-outer > .a-bottom { grid-row: 4 / span 2 !important; }
   .look .pezzo { display: block; height: 100%; }
   .look .cornice, .look .a-mid .cornice, .look .a-bottom .cornice { height: 100%; aspect-ratio: auto; min-height: 0; }
   .look .ruolo, .look .pezzo-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

@@ -725,3 +725,55 @@ test("prepara: i capi con lo stesso nome si distinguono dal modello", () => {
   assert.equal(b.dettaglio, "girocollo", "il dismesso d non fa da gemello, sennò girocollo non distinguerebbe");
   assert.equal(c.dettaglio, undefined, "marca diversa: il nome basta");
 });
+
+test("capospalla: strato a sé, solo col freddo, sempre sopra uno strato", () => {
+  for (const c of ["giubbotto", "cappotto", "parka", "piumino", "bomber"]) assert.equal(m.slot(c), "outer", c);
+  assert.equal(m.tipo("cappotto"), "capispalla");
+  const inv = ["autunno", "inverno"];
+  const capi = m.prepara([
+    capo("m", "maglione", "#6b2a34", { stagione: inv }), capo("t", "t-shirt", "#f1f1ed"),
+    capo("j", "jeans", "#2c3e5c"), capo("s", "sneaker", "#f0f0ea"),
+    capo("c", "cappotto", "#4a3426", { stagione: inv }), capo("p", "piumino", "#cbbd9e", { stagione: inv }),
+  ]);
+  const [mag, tee, , , capp] = capi;
+  const conOuter = (o) => o.pezzi.some((p) => p.slot === "outer");
+  // senza freddo nessun capospalla; col freddo ogni outfit con lo strato ne ha uno, uno solo
+  assert.ok(!m.outfit(tee, capi).outfit.some(conOuter));
+  const fr = m.outfit(mag, capi, { freddo: true }).outfit;
+  assert.ok(fr.length && fr.every(conOuter));
+  assert.ok(fr.every((o) => o.pezzi.filter((p) => p.slot === "outer").length === 1));
+  // scelto il cappotto: sempre con lo strato sotto, mai sulla sola t-shirt
+  const daCapp = m.outfit(capp, capi).outfit;
+  assert.ok(daCapp.length && daCapp.every((o) => o.pezzi.some((p) => p.slot === "mid")));
+  // il cappotto conta per la pelle; senza capospalla i pesi restano 0.7 strato / 0.3 base
+  const v = (c) => m.viso(c).voto;
+  assert.ok(Math.abs(m.pelleOutfit([mag, tee]) - (0.7 * v(mag) + 0.3 * v(tee))) < 1e-9);
+  assert.ok(Math.abs(m.pelleOutfit([capp, mag, tee]) - (0.5 * v(capp) + 0.35 * v(mag) + 0.15 * v(tee))) < 1e-9);
+  // il titolo parla dell'outfit, non del cappotto
+  assert.equal(m.titoloOutfit([capp, mag, tee]), m.titoloOutfit([mag, tee]));
+});
+
+test("outfit del giorno: d'inverno col capospalla, d'estate senza", () => {
+  const capi = m.prepara([
+    capo("m", "maglione", "#6b2a34", { stagione: ["autunno", "inverno"] }), capo("t", "t-shirt", "#f1f1ed"),
+    capo("j", "jeans", "#2c3e5c"), capo("s", "sneaker", "#f0f0ea"),
+    capo("c", "cappotto", "#4a3426", { stagione: ["autunno", "inverno"] }),
+  ]);
+  const dic = m.delGiorno(capi, new Date(2026, 11, 2)).outfit;
+  assert.ok(dic.pezzi.some((p) => p.id === "c"));
+  const lug = m.delGiorno(capi, new Date(2026, 6, 2)).outfit;
+  assert.ok(lug && !lug.pezzi.some((p) => p.slot === "outer"));
+  // giornata mite a dicembre (meteo): niente cappotto
+  const mite = m.delGiorno(capi, new Date(2026, 11, 2), 0, [], { min: 14, max: 20, pioggia: 0 }).outfit;
+  assert.ok(!mite?.pezzi.some((p) => p.slot === "outer"));
+});
+
+test("prossimo capo: anche i capispalla, per strato", () => {
+  const capi = m.prepara([
+    capo("m", "maglione", "#6b2a34", { stagione: ["autunno", "inverno"] }), capo("m2", "felpa", "#5f5e3a"), capo("t", "t-shirt", "#f1f1ed"),
+    capo("j", "jeans", "#2c3e5c"), capo("k", "pantalone", "#cbbd9e"), capo("s", "sneaker", "#f0f0ea"),
+  ]);
+  const lista = m.prossimi(capi, { strato: "outer", quanti: 3, campioni: 40 });
+  assert.ok(lista.length && lista.every((x) => x.capo.slot === "outer"));
+  assert.ok(lista.every((x) => x.esempi.every((o) => o.pezzi.some((p) => p.slot === "mid"))));
+});

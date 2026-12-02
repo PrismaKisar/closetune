@@ -44,14 +44,16 @@ export function famiglia({ L, C, h }) {
 }
 
 // ---------- capi ----------
-// Strati: una base (t-shirt, polo, camicia, maglia) sotto e uno strato sopra (felpa, pile, maglione, giacca).
+// Strati: una base (t-shirt, polo, camicia, maglia) sotto, uno strato sopra (felpa, pile, maglione, giacca)
+// e, quando fa freddo, un capospalla sopra tutto (giubbotto, cappotto, parka, piumino).
 // Due capi dello stesso strato non stanno mai nello stesso outfit.
 export function slot(categoria) {
   const c = categoria.toLowerCase();
   if (/pantalon|jeans|bermuda|short/.test(c)) return "bottom";
   if (/sneaker|stival|scarp|mocassin/.test(c)) return "shoes";
   if (/cintur/.test(c)) return "belt";
-  if (/felpa|pile|maglia|maglione|giacca|cardigan|gilet|cappotto|giubbott/.test(c)) return "mid";
+  if (/giubbott|cappott|parka|piumin|bomber|trench|montgomery|impermeabil/.test(c)) return "outer";
+  if (/felpa|pile|maglia|maglione|giacca|cardigan|gilet/.test(c)) return "mid";
   return "base";
 }
 
@@ -68,7 +70,7 @@ export function tipo(categoria) {
   if (/maglione|cardigan/.test(c)) return "maglioni";
   if (/maglia/.test(c)) return "maglie";
   if (/felpa|pile/.test(c)) return "felpe";
-  if (/giacca|cappotto|giubbott|gilet/.test(c)) return "capispalla";
+  if (/giacca|gilet/.test(c) || slot(c) === "outer") return "capispalla";
   return { bottom: "pantaloni", shoes: "scarpe", belt: "cinture" }[slot(c)] ?? "maglie";
 }
 
@@ -173,6 +175,8 @@ export function relazione(a, b) {
 const PESI = {
   "bottom|mid": 1, "base|mid": 0.8, "base|bottom": 0.5, "bottom|shoes": 0.7, "mid|shoes": 0.4,
   "base|shoes": 0.2, "belt|shoes": 0.9, "belt|bottom": 0.4, "base|belt": 0.15, "belt|mid": 0.1,
+  // il capospalla: da fuori si vede con pantaloni e scarpe; il colletto dello strato sotto spunta, la cintura sparisce
+  "bottom|outer": 1, "outer|shoes": 0.7, "mid|outer": 0.6, "base|outer": 0.2, "belt|outer": 0.05,
 };
 // senza strato sopra la base è ciò che si vede: pesa come lo strato sopra
 const peso = (a, b, conMid) => {
@@ -212,7 +216,7 @@ const distanzaOk = (a, b) => Math.hypot(a.L - b.L, a.C * Math.cos((a.h * Math.PI
 
 /** Quanto un capo vicino al viso valorizza la tua pelle: voto 0-1 (0.6 = indifferente) e il perché. */
 export function viso(capo) {
-  if (!PELLE || !capo || !["base", "mid"].includes(capo.slot)) return null;
+  if (!PELLE || !capo || !["base", "mid", "outer"].includes(capo.slot)) return null;
   const { L, C, h } = capo.lch;
   const n = capo.nomeColore.charAt(0).toUpperCase() + capo.nomeColore.slice(1);
   const r = (voto, testo) => ({ voto, delta: voto - 0.6, testo: `${n} vicino al viso: ${testo}` });
@@ -236,9 +240,11 @@ export function viso(capo) {
 
 /** Pelle dell'outfit: conta soprattutto lo strato esterno, un po' il colletto che spunta sotto. */
 export function pelleOutfit(pezzi) {
-  const mid = viso(pezzi.find((x) => x.slot === "mid")), base = viso(pezzi.find((x) => x.slot === "base"));
-  if (mid && base) return 0.7 * mid.voto + 0.3 * base.voto;
-  return (mid ?? base)?.voto ?? 0.6;
+  const v = (s) => viso(pezzi.find((x) => x.slot === s))?.voto;
+  const voti = [[v("outer"), 0.5], [v("mid"), 0.35], [v("base"), 0.15]].filter(([x]) => x !== undefined);
+  if (!voti.length) return 0.6;
+  // pesi rinormalizzati sugli strati presenti: senza capospalla torna 0.7 strato / 0.3 base
+  return voti.reduce((s, [x, w]) => s + x * w, 0) / voti.reduce((s, [, w]) => s + w, 0);
 }
 
 export const giudizioPelle = (v) => (v >= 0.8 ? "Valorizza" : v >= 0.65 ? "Bene" : v >= 0.55 ? "Neutro" : "Spegne");
@@ -276,7 +282,7 @@ export function punteggioOutfit(pezzi, approvati = []) {
   return Math.max(0, Math.min(1, p));
 }
 
-const vicinoAlViso = (pezzi) => pezzi.find((x) => x.slot === "mid") ?? pezzi.find((x) => x.slot === "base");
+const vicinoAlViso = (pezzi) => ["outer", "mid", "base"].map((s) => pezzi.find((x) => x.slot === s)).find(Boolean);
 
 // la base sta sotto uno strato: si porta in ogni stagione; le scarpe si usano tutte tutto l'anno
 const stagioni = (c) => (c.slot === "base" || c.slot === "shoes" || !c.stagione.length ? ["primavera", "estate", "autunno", "inverno"] : c.stagione);
@@ -304,7 +310,9 @@ export const mancaPer = (pool, occ) => {
   const ha = (s) => ok.some((c) => c.slot === s);
   return [...(ha("base") || ha("mid") ? [] : ["base"]), ...["bottom", "shoes"].filter((s) => !ha(s))];
 };
-export const NOMI_SLOT = { base: "t-shirt, polo o camicia", mid: "felpa, pile o maglione", bottom: "pantaloni", shoes: "scarpe", belt: "cintura" };
+export const NOMI_SLOT = { outer: "giubbotto o cappotto", base: "t-shirt, polo o camicia", mid: "felpa, pile o maglione", bottom: "pantaloni", shoes: "scarpe", belt: "cintura" };
+// il capospalla va sempre sopra uno strato: mai il cappotto sulla sola t-shirt
+const strutturaOk = (pz) => (pz.some((p) => p.slot === "mid") || senzaStrato(pz)) && (!pz.some((p) => p.slot === "outer") || pz.some((p) => p.slot === "mid"));
 
 /** Gli outfit attorno al capo scelto, presi da `pool` (già filtrato per stato): tutte le combinazioni
  * dei `perSlot` capi migliori per ruolo, dal migliore in giù, alternando i pezzi per non ripetersi. */
@@ -313,7 +321,8 @@ export function outfit(scelto, pool, opzioni = {}) {
 }
 
 /** Come `outfit`, ma attorno a più capi fissati (l'outfit builder): uno per strato, il resto si completa. */
-export function outfitDa(fissi, pool, { n = Infinity, approvati = [], perSlot = 6 } = {}) {
+// freddo = autunno/inverno o giornata fredda: se non l'hai scelto tu, a ogni outfit si aggiunge il capospalla migliore
+export function outfitDa(fissi, pool, { n = Infinity, approvati = [], perSlot = 6, freddo = false } = {}) {
   const scelto = fissi[0];
   // i capi da casa (stato: casa) sono censiti ma non entrano mai negli abbinamenti
   if (!scelto || fissi.some((f) => f.stato === "casa")) return { outfit: [], mancanti: [] };
@@ -322,6 +331,7 @@ export function outfitDa(fissi, pool, { n = Infinity, approvati = [], perSlot = 
   const vietato = gusto(fissi).vietato;
   if (vietato) return { outfit: [], mancanti: [], vietato };
   pool = pool.filter((c) => c.stato !== "casa");
+  // il capospalla non è uno strato da completare: si aggiunge dopo, solo col freddo
   const servono = ["base", "mid", "bottom", "shoes", "belt"].filter((s) => !occupati.includes(s));
   const candidati = {};
   const mancanti = [];
@@ -341,11 +351,24 @@ export function outfitDa(fissi, pool, { n = Infinity, approvati = [], perSlot = 
   if (opzionaleMid) candidati.mid = [...(candidati.mid ?? []), null];
   let combo = [fissi];
   for (const s of Object.keys(candidati)) combo = combo.flatMap((pz) => candidati[s].map((c) => (c ? [...pz, c] : pz)));
-  combo = combo.filter((pz) => pz.some((p) => p.slot === "mid") || senzaStrato(pz));
+  combo = combo.filter(strutturaOk);
   if (!combo.length || (combo.length === 1 && combo[0].length === 1)) return { outfit: [], mancanti };
   // se la base basta da sola, lo strato sopra non "manca"
   if (mancanti.includes("mid") && combo.some((pz) => !pz.some((p) => p.slot === "mid"))) mancanti.splice(mancanti.indexOf("mid"), 1);
   const restanti = combo.filter((pz) => stagioneComune(pz) && !gusto(pz).vietato).map((pezzi) => ({ pezzi, punteggio: punteggioOutfit(pezzi, approvati) }));
+  const giubbotti = freddo && !occupati.includes("outer") ? pool.filter((c) => c.slot === "outer" && staBene(fissi, c)) : [];
+  if (giubbotti.length)
+    for (const o of restanti) {
+      if (!o.pezzi.some((p) => p.slot === "mid")) continue;
+      let meglio = null;
+      for (const g of giubbotti) {
+        const pz = [...o.pezzi, g];
+        if (!stagioneComune(pz) || gusto(pz).vietato) continue;
+        const p = punteggioOutfit(pz, approvati);
+        if (!meglio || p > meglio.punteggio) meglio = { pezzi: pz, punteggio: p };
+      }
+      if (meglio) Object.assign(o, meglio);
+    }
 
   // varietà: ogni volta che un pezzo è già stato proposto, i suoi outfit successivi scendono un po'
   const uso = new Map();
@@ -367,7 +390,7 @@ export function outfitDa(fissi, pool, { n = Infinity, approvati = [], perSlot = 
 /** Riordina gli outfit: prima gli `n` migliori davvero diversi tra loro (scelta golosa per punteggio,
  * con una penalità per i pezzi in comune con quelli già scelti: pesano di più i pezzi grandi,
  * quasi nulla la cintura), poi tutti gli altri dal migliore. */
-const PESO_PEZZO = { mid: 3, base: 2, bottom: 3, shoes: 2, belt: 0.5 };
+const PESO_PEZZO = { outer: 3, mid: 3, base: 2, bottom: 3, shoes: 2, belt: 0.5 };
 // quanto due outfit condividono, pesato per pezzo (la cintura conta poco, felpa e pantaloni molto)
 const pesoPezzi = (pz) => pz.reduce((s, p) => s + PESO_PEZZO[p.slot], 0);
 const simile = (a, b) => pesoPezzi(a.pezzi.filter((p) => b.pezzi.includes(p))) / Math.max(pesoPezzi(a.pezzi), pesoPezzi(b.pezzi));
@@ -418,7 +441,7 @@ export function tre(outfit) {
   for (const o of ordine) if (scelti.length < 3 && !scelti.some((x) => x.pezzi === o.pezzi)) scelti.push(con(o, differenza(o)));
   // il titolo dice cosa la distingue: contro ognuna delle altre, il capo più visibile che quella non ha
   for (const o of scelti.slice(1)) {
-    const VISTA = o.pezzi.some((p) => p.slot === "mid") ? ["mid", "bottom", "shoes", "base", "belt"] : ["base", "bottom", "shoes", "belt"];
+    const VISTA = o.pezzi.some((p) => p.slot === "mid") ? ["outer", "mid", "bottom", "shoes", "base", "belt"] : ["base", "bottom", "shoes", "belt"];
     const per = (a, b) => (VISTA.indexOf(a.slot) + 10) % 10 - (VISTA.indexOf(b.slot) + 10) % 10;
     const altri = scelti.filter((x) => x !== o);
     const tratti = [...new Set(altri.map((x) => o.pezzi.filter((p) => !x.pezzi.includes(p)).sort(per)[0]).filter(Boolean))].sort(per);
@@ -462,7 +485,8 @@ export function parolaColore(p) {
 export function titoloOutfit(pezzi) {
   const per = (s) => pezzi.find((p) => p.slot === s);
   const sopra = per("mid") ?? per("base"), sotto = per("bottom");
-  const visti = pezzi.filter((p) => p.slot !== "belt");
+  // il titolo parla dell'outfit: il capospalla si toglie, la cintura si vede appena
+  const visti = pezzi.filter((p) => p.slot !== "belt" && p.slot !== "outer");
   const grandi = [sopra, sotto].filter(Boolean);
   if (!grandi.length) return "Abbinamento";
   const w = (p) => parolaColore(p);
@@ -523,7 +547,11 @@ export function perche(pezzi, scelto, approvati = []) {
         testo: dL >= 0.35 ? "Forte stacco chiaro/scuro tra sopra e sotto." : dL >= 0.15 ? "Contrasto di luce moderato tra sopra e sotto." : "Sopra e sotto hanno luce simile: lo stacco lo danno scarpe e cintura.",
       });
   }
-  const base = per("base"), mid = per("mid");
+  const base = per("base"), mid = per("mid"), outer = per("outer");
+  if (outer && mid) {
+    const r = relazione(mid, outer);
+    righe.push({ tipo: "strati", testo: `Sotto ${outer.categoria.toLowerCase()} ${outer.nomeColore} si vede ${mid.nomeColore === outer.nomeColore ? "lo stesso colore" : `il ${mid.nomeColore}`}: ${STRATI[r]}.` });
+  }
   if (base && mid) {
     const r = relazione(base, mid);
     // neutro+colore: conta quale dei due è il neutro
@@ -594,6 +622,8 @@ export function delGiorno(pool, data = new Date(), giro = 0, approvati = [], met
   const regge = (max) => (c) => rischioMeteo(c, meteo) <= max;
   const adatti = [...new Set(pool.map((c) => c.slot))].flatMap((slot) => {
     const qui = pool.filter((c) => c.slot === slot);
+    // capospalla solo se di stagione e adatto al tempo: meglio nessuno che il piumino a maggio
+    if (slot === "outer") return qui.filter((c) => regge(1)(c) && diStagione(c));
     for (const ok of [(c) => regge(0)(c) && diStagione(c), regge(0), (c) => regge(1)(c) && diStagione(c), regge(1), diStagione]) if (qui.some(ok)) return qui.filter(ok);
     return qui;
   });
@@ -616,7 +646,8 @@ export function delGiorno(pool, data = new Date(), giro = 0, approvati = [], met
   if (!partenze.length) return { stagione, scelto: null, outfit: null };
   const scelto = partenze[Math.floor(r() * partenze.length)];
   const fresche = (o) => o.pezzi.reduce((n, p) => n + fresco(p), 0);
-  const tutti = outfit(scelto, adatti, { n: occ || sole || recenti.length ? 30 : 3, approvati }).outfit.filter((o) => !occ || vaPer(o.pezzi, occ));
+  const freddo = meteo ? media < 15 : stagione === "autunno" || stagione === "inverno";
+  const tutti = outfit(scelto, adatti, { n: occ || sole || recenti.length ? 30 : 3, approvati, freddo }).outfit.filter((o) => !occ || vaPer(o.pezzi, occ));
   const fresco3 = (o) => o.pezzi.every((p) => !["base", "mid", "bottom"].includes(p.slot) || nuovo(p));
   const candidati = tutti.some(fresco3) ? tutti.filter(fresco3) : tutti;
   // col sole vince il più fresco (sort stabile: a pari freschezza resta l'ordine per punteggio)
@@ -685,6 +716,8 @@ export const ARCHETIPI = [
   { chiave: "oxford", nome: "Camicia oxford", categoria: "camicia", modello: "oxford button-down", materiale: "cotone", occasione: ["casual", "smart-casual"], stagione: TUTTE, colori: ["bianco", "azzurro", "panna", "salvia", "navy", "sabbia", "grigio chiaro", "oliva"] },
   { chiave: "maglione", nome: "Maglione girocollo", categoria: "maglione", modello: "girocollo", materiale: "lana merino", occasione: ["casual", "smart-casual"], stagione: ["autunno", "inverno"], colori: OGNI },
   { chiave: "felpa", nome: "Felpa girocollo", categoria: "felpa", modello: "girocollo tinta unita", materiale: "cotone", occasione: ["casual"], stagione: ["primavera", "autunno", "inverno"], colori: OGNI },
+  { chiave: "cappotto", nome: "Cappotto in lana", categoria: "cappotto", modello: "monopetto", materiale: "lana", occasione: ["casual", "smart-casual", "elegante"], stagione: ["autunno", "inverno"], colori: ["navy", "cammello", "antracite", "nero", "marrone scuro", "grigio chiaro", "oliva"] },
+  { chiave: "giubbotto", nome: "Giubbotto", categoria: "giubbotto", modello: "field jacket", materiale: "cotone", occasione: ["casual"], stagione: ["primavera", "autunno"], colori: ["oliva", "navy", "sabbia", "nero", "cuoio", "marrone scuro"] },
   { chiave: "giacca", nome: "Giacca leggera", categoria: "giacca", modello: "overshirt", materiale: "cotone", occasione: ["casual", "smart-casual"], stagione: ["primavera", "autunno"], colori: OGNI },
   { chiave: "chino", nome: "Chino", categoria: "pantalone", modello: "chino", materiale: "cotone", occasione: ["casual", "smart-casual"], stagione: TUTTE, colori: ["navy", "sabbia", "oliva", "grigio chiaro", "antracite", "cammello", "nero", "marrone scuro", "panna", "verde bosco", "bordeaux", "ruggine"] },
   { chiave: "jeans", nome: "Jeans", categoria: "jeans", modello: "5 tasche", materiale: "denim", occasione: ["casual"], stagione: TUTTE, colori: ["denim scuro", "denim medio", "nero", "grigio chiaro", "antracite", "panna"] },
@@ -716,9 +749,11 @@ export function prossimi(capi, { quanti = 4, campioni = 160, approvati = [], str
       const vicino = Math.min(1, ...simili.map((c) => distanzaOk(c.lch, v.lch)));
       if (vicino < 0.06) continue; // ce l'hai già
       const compagni = {};
-      for (const s of ["base", "mid", "bottom", "shoes"].filter((s) => s !== v.slot))
+      // un capospalla va sopra uno strato (obbligatorio); gli altri capi non contano il capospalla
+      const fuori = v.slot === "outer";
+      for (const s of (fuori ? ["mid", "bottom", "shoes"] : ["base", "mid", "bottom", "shoes"]).filter((s) => s !== v.slot))
         compagni[s] = pool.filter((c) => c.slot === s && staBene([v], c) && coppia(v, c).punteggio >= 0.7);
-      const liste = Object.entries(compagni).map(([s, l]) => (s === "mid" ? [...l, null] : l));
+      const liste = Object.entries(compagni).map(([s, l]) => (s === "mid" && !fuori ? [...l, null] : l));
       const stima = liste.reduce((p, l) => p * l.length, 1);
       if (!stima) continue;
       stime.push({ capo: v, archetipo: chiave, nome: `${nome} ${colore}`, pelle, vicino, compagni, liste, stima, valore: stima * Math.min(1, vicino / 0.15) });
@@ -731,7 +766,7 @@ export function prossimi(capi, { quanti = 4, campioni = 160, approvati = [], str
     let buoni = 0;
     for (let i = 0; i < campioni; i++) {
       const pezzi = [x.capo, ...x.liste.map((l) => l[Math.floor(r() * l.length)]).filter(Boolean)];
-      if ((pezzi.some((p) => p.slot === "mid") || senzaStrato(pezzi)) && stagioneComune(pezzi) && punteggioOutfit(pezzi, approvati) >= 0.8) buoni++;
+      if (strutturaOk(pezzi) && stagioneComune(pezzi) && punteggioOutfit(pezzi, approvati) >= 0.8) buoni++;
     }
     const nuovi = Math.round((x.stima * buoni) / campioni);
     return { ...x, nuovi, valore: nuovi * Math.min(1, x.vicino / 0.15) };
@@ -762,7 +797,7 @@ export function prossimi(capi, { quanti = 4, campioni = 160, approvati = [], str
 /** Perché comprarlo, in una riga: il motivo più forte tra tipo mancante, colore che dona al viso, colore nuovo. */
 export function motivo({ vicino, pelle, capo }) {
   if (vicino >= 1) return "Un tipo di capo che non hai";
-  if (["base", "mid"].includes(capo.slot) && pelle?.voto >= 0.85) return "Un colore che ti dona vicino al viso";
+  if (["base", "mid", "outer"].includes(capo.slot) && pelle?.voto >= 0.85) return "Un colore che ti dona vicino al viso";
   if (vicino >= 0.18) return "Un colore che ancora non hai";
   return "Un'alternativa a quelli che hai";
 }

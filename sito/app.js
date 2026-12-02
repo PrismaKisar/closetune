@@ -1,10 +1,12 @@
-import { motivo, recenti, prossimi, USCITE, perOccasione, vaPer, mancaPer, tre, staBene, FAMIGLIE, NOMI_SLOT, TIPI, titoloOutfit, delGiorno, effetto, cielo, faccette, filtra, giudizio, giudizioPelle, impostaPelle, ordineArcobaleno, outfit, outfitDa, percentuale, prepara, taraSuApprovati, valuta, alternative } from "./abbinamenti.js";
+import { stagioneDi, motivo, recenti, prossimi, USCITE, perOccasione, vaPer, mancaPer, tre, staBene, FAMIGLIE, NOMI_SLOT, TIPI, titoloOutfit, delGiorno, effetto, cielo, faccette, filtra, giudizio, giudizioPelle, impostaPelle, ordineArcobaleno, outfit, outfitDa, percentuale, prepara, taraSuApprovati, valuta, alternative } from "./abbinamenti.js";
 
 const STAGIONI = ["primavera", "estate", "autunno", "inverno"];
 const OCCASIONI = ["casual", "smart-casual", "elegante", "sportivo", "outdoor"];
-const RUOLO = { mid: "Felpa o maglione", base: "Maglia o camicia", bottom: "Pantaloni", shoes: "Scarpe", belt: "Cintura" };
+const RUOLO = { outer: "Capospalla", mid: "Felpa o maglione", base: "Maglia o camicia", bottom: "Pantaloni", shoes: "Scarpe", belt: "Cintura" };
 const ETICHETTA_STATO = { dismesso: "dismesso", casa: "da casa" };
-const ORDINE = { mid: 0, base: 1, bottom: 2, shoes: 3, belt: 4 };
+const ORDINE = { outer: 0, mid: 1, base: 2, bottom: 3, shoes: 4, belt: 5 };
+// autunno e inverno: agli outfit proposti si aggiunge il capospalla (in Oggi decide il meteo)
+const freddo = () => ["autunno", "inverno"].includes(stagioneDi(new Date()));
 // tinta rappresentativa di ogni famiglia, per i campioni dei filtri
 const TINTA = { chiari: "#efeadb", scuri: "#1e1e20", grigi: "#8d8f91", terra: "#b99a6b", gialli: "#d8aa44", verdi: "#5f7d55", blu: "#2d4a6e", rossi: "#a83a32", rosa: "#c99a95" };
 
@@ -49,6 +51,7 @@ function visuale(c, grande = false) {
 }
 // senza foto: la sagoma del tipo di capo nel suo colore
 const SAGOME = {
+  outer: "M22 6h5q5 6 10 0h5l14 12 3 34-7 1-4-24v33H16V29l-4 24-7-1 3-34Z",
   mid: "M22 9h5q5 6 10 0h5l14 13 2 28-7 1-4-21v26H17V30l-4 21-7-1 2-28Z",
   base: "M23 10h4q5 7 10 0h4l14 8-5 10-5-3v29H19V25l-5 3-5-10Z",
   bottom: "M19 8h26l3 50H36l-4-32-4 32H16Z",
@@ -171,7 +174,7 @@ function luce(pezzi) {
 }
 
 // quanto si vede ogni pezzo indossato: la base sotto uno strato spunta solo dal collo
-const PESO_STRISCIA = { mid: 36, base: 36, bottom: 32, shoes: 12, belt: 5 };
+const PESO_STRISCIA = { outer: 30, mid: 36, base: 36, bottom: 32, shoes: 12, belt: 5 };
 function striscia(pezzi) {
   const conMid = pezzi.some((p) => p.slot === "mid");
   return `<div class="striscia" aria-hidden="true">${pezzi.map((p) => `<span style="--c:${esc(p.hex)};flex-grow:${p.slot === "base" && conMid ? 9 : PESO_STRISCIA[p.slot]}"></span>`).join("")}</div>`;
@@ -199,10 +202,11 @@ function schedaOutfit(o, { i = 0, scelto = o.pezzi[0], fissi = [scelto], oggi = 
     : o.perche.find((m) => m.tipo !== "meteo");
   // nella composizione: strato sopra e pantaloni grandi, il resto piccolo; senza strato la base prende il suo posto
   const area = (p) => (p.slot === "base" && !pezzi.some((x) => x.slot === "mid") ? "mid" : p.slot);
+  const conOuter = pezzi.some((p) => p.slot === "outer");
   const h = `h${livello}`;
   // l'outfit intero, sempre: i capi scelti da te hanno il segno "fisso"
   const fisso = (p) => !oggi && fissi.includes(p) && pezzi.some((x) => !fissi.includes(x));
-  const foto = `<ul class="pezzi${oggi ? " look" : ""}" style="--n:${pezzi.length}">${pezzi.map((p) => `<li${oggi ? ` style="grid-area:${area(p)}" class="a-${area(p)}"` : fisso(p) ? ' class="fisso"' : ""}><a class="pezzo" href="#capo/${esc(p.id)}" title="${esc(nomeCapo(p))}">
+  const foto = `<ul class="pezzi${oggi ? ` look${conOuter ? " con-outer" : ""}` : ""}" style="--n:${pezzi.length}">${pezzi.map((p) => `<li${oggi ? ` style="grid-area:${area(p)}" class="a-${area(p)}"` : fisso(p) ? ' class="fisso"' : ""}><a class="pezzo" href="#capo/${esc(p.id)}" title="${esc(nomeCapo(p))}">
       <div class="cornice">${visuale(p)}</div>
       <span class="ruolo">${esc(tipoCapo(p))}</span>
       <span class="pezzo-nome">${esc(marca(p) || p.nomeColore)}</span>
@@ -278,7 +282,7 @@ function altriOutfit() {
 function vistaDettaglio(c) {
   const pool = filtra(st.capi, { stato: st.pool });
   if (!pool.includes(c)) pool.push(c);
-  const { outfit: proposti, mancanti } = outfit(c, pool, { approvati: st.approvati });
+  const { outfit: proposti, mancanti } = outfit(c, pool, { approvati: st.approvati, freddo: freddo() });
   const approvati = st.approvati.filter((o) => o.includes(c.id))
     .map((o) => o.map((id) => st.capi.find((x) => x.id === id)).filter(Boolean));
   const righe = [
@@ -523,7 +527,7 @@ function vistaArcobaleno() {
 const COMPAGNI = { base: "t-shirt e camicie", mid: "felpe e maglioni", bottom: "pantaloni", shoes: "paia di scarpe" };
 const miniLook = (o) => `<ul class="mini-look">${[...o.pezzi].sort((a, b) => ORDINE[a.slot] - ORDINE[b.slot]).map((p) => `<li${p.nuovo ? ' class="nuovo"' : ""}>${p.nuovo ? `<span class="cornice">${visuale(p)}</span>` : `<a class="cornice" href="#capo/${esc(p.id)}" title="${esc(nomeCapo(p))}">${visuale(p)}</a>`}</li>`).join("")}</ul>`;
 // un livello, non un numero: la stima è grezza, conta l'ordine
-const STRATI_PROSSIMO = [["", "Tutto"], ["base", "Maglie e camicie"], ["mid", "Felpe e maglioni"], ["bottom", "Pantaloni"], ["shoes", "Scarpe"]];
+const STRATI_PROSSIMO = [["", "Tutto"], ["base", "Maglie e camicie"], ["mid", "Felpe e maglioni"], ["outer", "Capispalla"], ["bottom", "Pantaloni"], ["shoes", "Scarpe"]];
 // la lista acquisti e i suggerimenti scartati (solo su questo dispositivo)
 const ACQUISTI = "closetune-acquisti", NO_ACQUISTI = "closetune-no-acquisti";
 const leggi = (k) => JSON.parse(localStorage.getItem(k) || "[]");
@@ -587,7 +591,7 @@ function vistaPreferiti() {
 // ---------- outfit builder: scegli i capi, completa il resto ----------
 const fissiDaHash = () => (location.hash.match(/^#crea\/([\w,]+)/)?.[1].split(",") ?? [])
   .map((id) => st.capi.find((c) => c.id === id)).filter((c, i, a) => c && a.findIndex((x) => x?.slot === c.slot) === i);
-const SLOT_CREA = ["mid", "base", "bottom", "shoes", "belt"];
+const SLOT_CREA = ["outer", "mid", "base", "bottom", "shoes", "belt"];
 const LUCCHETTO = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="1.6"/><path d="M7 9V6.6a3 3 0 0 1 6 0V9"/></svg>`;
 const X = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg>`;
 const nomeCapo = (c) => `${cap(c.categoria)} ${c.nomeColore}${marca(c) ? ", " + marca(c) : ""}${c.dettaglio ? `, ${c.dettaglio}` : ""}`;
@@ -650,7 +654,7 @@ function risultatiCrea() {
   const attivi = pronti();
   const manca = avvisoUscita(attivi);
   if (manca) { box.innerHTML = manca; return; }
-  const r = outfitDa(fissi, perOccasione(attivi, st.uscita, fissi), { approvati: st.approvati });
+  const r = outfitDa(fissi, perOccasione(attivi, st.uscita, fissi), { approvati: st.approvati, freddo: freddo() });
   const { mancanti, vietato } = r, proposti = r.outfit.filter((o) => vaPer(o.pezzi, st.uscita, fissi));
   if (vietato) { box.innerHTML = `<p class="avviso">${esc(vietato)} Togli uno dei due capi.</p>`; return; }
   // senza capo sotto (es. dolcevita) l'outfit si fa lo stesso: avviso solo se manca davvero qualcosa

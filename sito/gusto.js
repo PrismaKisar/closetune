@@ -134,7 +134,7 @@ export function taraSuApprovati(outfit) {
 /** { vietato: motivo | null, delta: correzione del punteggio, note: [{ tipo, testo }] } */
 export function gusto(pezzi) {
   const per = (s) => pezzi.find((p) => p.slot === s);
-  const base = per("base"), mid = per("mid"), bottom = per("bottom"), shoes = per("shoes"), belt = per("belt");
+  const base = per("base"), mid = per("mid"), bottom = per("bottom"), shoes = per("shoes"), belt = per("belt"), outer = per("outer");
   const note = [];
   let delta = 0;
   const no = (motivo) => ({ vietato: motivo, delta: 0, note: [] });
@@ -152,6 +152,7 @@ export function gusto(pezzi) {
 
   // G2 lino con lana pesante o pile
   const lino = pezzi.find((p) => /lino/.test(mat(p)));
+  if (lino && outer && outer !== lino) return no("Lino estivo sotto un capospalla: stagioni opposte.");
   if (lino && mid && mid !== lino) {
     const invernale = mid.stagione?.includes("inverno") && !mid.stagione?.includes("estate") && !mid.stagione?.includes("primavera");
     if (invernale) return no("Lino estivo con un capo invernale: stagioni opposte.");
@@ -192,7 +193,8 @@ export function gusto(pezzi) {
   }
 
   // K2 numero di colori non neutri (la base conta solo se è ciò che si vede sopra)
-  const visibili = [mid ?? base, bottom, shoes].filter(Boolean);
+  // da fuori si vede anche il capospalla
+  const visibili = [outer, mid ?? base, bottom, shoes].filter(Boolean);
   const colori = visibili.filter((p) => !neutroEsteso(p.lch));
   if (colori.length <= 1) delta += 0.03;
   else if (colori.length === 2 && !(dh(colori[0].lch.h, colori[1].lch.h) < 60 || colori.every((p) => p.lch.C < 0.08))) delta -= 0.06;
