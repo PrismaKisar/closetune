@@ -48,6 +48,13 @@ class TestFotoWeb(unittest.TestCase):
         sotto, sopra = out[250, 150].mean(), out[50, 150].mean()
         self.assertLess(sotto, sopra - 3)                         # l'ombra cade in basso
 
+    def test_niente_alone_chiaro_sui_capi_scuri(self):
+        img, _ = finta((35, 36, 34))
+        a = np.array(img)
+        a[100:200, 230:236] = 230  # residuo di sfondo attaccato al bordo del capo
+        out = np.asarray(fw.ritocca(Image.fromarray(a)), float)
+        self.assertLessEqual(out.mean(-1).max(), fw.BG.mean() + 1)
+
 
 if __name__ == "__main__":
     unittest.main()

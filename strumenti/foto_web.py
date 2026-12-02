@@ -30,13 +30,17 @@ NITIDEZZA = 0.35   # dettaglio fine
 
 def sagoma(rgb):
     """Maschera del capo: tutto ciò che non è sfondo collegato al bordo, con buchi riempiti."""
-    vicino = np.linalg.norm(rgb - SRC_BG, axis=-1) < 2.5  # lo sfondo di foto.py è piatto (rumore <= 1)
+    distanza = np.linalg.norm(rgb - SRC_BG, axis=-1)
+    vicino = distanza < 2.5  # lo sfondo di foto.py è piatto (rumore <= 1)
     lab, _ = ndi.label(vicino)
     bordo = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     sfondo = np.isin(lab, bordo[bordo > 0])
+    raggio = max(3, round(max(rgb.shape[:2]) / 140))
+    # intorno ai capi scuri la compressione sporca lo sfondo: se resta nel capo, il contrasto locale
+    # lo sbianca in un alone. Lo sfondo cresce di poco, così i capi chiari non vengono mangiati
+    sfondo = ndi.binary_dilation(sfondo, iterations=2 * raggio, mask=sfondo | (distanza < 12))
     capo = ndi.binary_fill_holes(~sfondo)
     # via le frange del ritaglio (resti chiari a gradini sui capi bianchi): l'ombra le renderebbe visibili
-    raggio = max(3, round(max(rgb.shape[:2]) / 140))
     disco = np.hypot(*np.mgrid[-raggio:raggio + 1, -raggio:raggio + 1]) <= raggio
     capo = ndi.binary_opening(capo, structure=disco)
     capo = ndi.binary_erosion(capo, iterations=2)  # via l'alone chiaro lasciato dal ritaglio
