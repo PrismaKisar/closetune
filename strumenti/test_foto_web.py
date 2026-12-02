@@ -55,6 +55,18 @@ class TestFotoWeb(unittest.TestCase):
         out = np.asarray(fw.ritocca(Image.fromarray(a)), float)
         self.assertLessEqual(out.mean(-1).max(), fw.BG.mean() + 1)
 
+    def test_i_buchi_di_sfondo_restano_sfondo(self):
+        img, _ = finta((35, 36, 34))
+        a = np.array(img)
+        a[120:180, 120:180] = fw.SRC_BG  # varco chiuso: interno di una fibbia, spazio tra manica e busto
+        self.assertFalse(fw.sagoma(a.astype(float))[135:165, 135:165].any())
+
+    def test_le_macchie_chiare_dei_capi_bianchi_restano_capo(self):
+        img, _ = finta((244, 244, 240))
+        a = np.array(img)
+        a[120:180, 120:180] = fw.SRC_BG  # luce sul bianco che coincide col colore dello sfondo
+        self.assertTrue(fw.sagoma(a.astype(float))[135:165, 135:165].all())
+
 
 if __name__ == "__main__":
     unittest.main()

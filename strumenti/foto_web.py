@@ -42,6 +42,17 @@ def sagoma(rgb):
     capo = ndi.binary_fill_holes(~sfondo)
     # via le frange del ritaglio (resti chiari a gradini sui capi bianchi): l'ombra le renderebbe visibili
     disco = np.hypot(*np.mgrid[-raggio:raggio + 1, -raggio:raggio + 1]) <= raggio
+    # varchi chiusi (interno delle fibbie, tra manica e busto): sono sfondo solo se intorno c'è un colore
+    # ben diverso; sui capi bianchi le macchie dello stesso colore dello sfondo sono stoffa
+    lab, _ = ndi.label(capo & vicino)
+    for i, sl in enumerate(ndi.find_objects(lab), 1):
+        if (lab[sl] == i).sum() < disco.sum() / 3:
+            continue
+        sl = tuple(slice(max(s.start - raggio, 0), s.stop + raggio) for s in sl)
+        buco = lab[sl] == i
+        intorno = ndi.binary_dilation(buco, iterations=raggio) & ~buco
+        if np.median(distanza[sl][intorno]) > 25:
+            capo[sl] &= ~buco
     capo = ndi.binary_opening(capo, structure=disco)
     capo = ndi.binary_erosion(capo, iterations=2)  # via l'alone chiaro lasciato dal ritaglio
     lab, n = ndi.label(capo)
